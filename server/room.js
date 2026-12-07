@@ -2,10 +2,12 @@
 export const TRACK_LEAD_MS = 1500;
 export const RESUME_LEAD_MS = 400;
 
+export const EFFECTS = ['none', 'bass', 'radio', 'underwater', 'echo', 'stadium'];
+
 export class RoomError extends Error {}
 
 export class Room {
-  constructor({ code, name, mode, hostId, tracks = [], currentTrackId = null, playback }) {
+  constructor({ code, name, mode, hostId, tracks = [], currentTrackId = null, playback, effect = 'none' }) {
     this.code = code;
     this.name = name;
     this.mode = mode;
@@ -13,6 +15,8 @@ export class Room {
     this.tracks = new Map(tracks.map((t) => [t.id, t]));
     this.currentTrackId = currentTrackId;
     this.playback = playback ?? { status: 'idle', startedAt: 0, position: 0 };
+    this.effect = effect;
+    this.effectVotes = new Map();
     this.members = new Map();
     this.controlVotes = { skip: new Set(), toggle: new Set() };
   }
@@ -44,6 +48,8 @@ export class Room {
     this.members.delete(id);
     this.controlVotes.skip.delete(id);
     this.controlVotes.toggle.delete(id);
+    this.effectVotes.delete(id);
+    this.applyEffectVotes();
     return this.applyControlVotes(now);
   }
 
@@ -136,6 +142,27 @@ export class Room {
     return null;
   }
 
+  // Everyone hears the same effect: the host picks it, or a majority does.
+  setEffect(userId, effect) {
+    if (!EFFECTS.includes(effect) || effect === this.effect) return;
+    if (this.mode === 'vote') {
+      if (this.effectVotes.get(userId) === effect) this.effectVotes.delete(userId);
+      else this.effectVotes.set(userId, effect);
+      this.applyEffectVotes();
+      return;
+    }
+    if (userId !== this.hostId) throw new RoomError('Only the host picks the effect in this room.');
+    this.effect = effect;
+  }
+
+  applyEffectVotes() {
+    const votes = [...this.effectVotes.values()];
+    const winner = EFFECTS.find((e) => votes.filter((v) => v === e).length >= this.votesNeeded);
+    if (!winner) return;
+    this.effect = winner;
+    this.effectVotes.clear();
+  }
+
   snapshot() {
     const view = (t) => t && { ...t, votes: [...t.votes] };
     return {
@@ -149,6 +176,8 @@ export class Room {
       playback: this.playback,
       controlVotes: { skip: [...this.controlVotes.skip], toggle: [...this.controlVotes.toggle] },
       votesNeeded: this.votesNeeded,
+      effect: this.effect,
+      effectVotes: Object.fromEntries(this.effectVotes),
     };
   }
 }

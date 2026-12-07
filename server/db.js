@@ -27,11 +27,17 @@ export async function loadRoom(code) {
      WHERE t.room_code = $1 GROUP BY t.id`,
     [code],
   );
+  const { rows: messages } = await pool.query(
+    'SELECT id, user_id AS "userId", name, body, sent_at AS "sentAt" FROM messages WHERE room_code = $1 ORDER BY sent_at',
+    [code],
+  );
   return {
+    messages,
     code: room.code,
     name: room.name,
     mode: room.mode,
     hostId: room.host_id,
+    effect: room.effect,
     currentTrackId: room.current_track_id,
     playback: { status: room.status, startedAt: room.started_at, position: room.position },
     tracks: tracks.map((t) => ({
@@ -80,6 +86,10 @@ export async function savePlayback(code, currentTrackId, playback, finishedTrack
   );
 }
 
+export async function saveEffect(code, effect) {
+  await pool.query('UPDATE rooms SET effect = $2 WHERE code = $1', [code, effect]);
+}
+
 export async function deleteTrack(id) {
   await pool.query('DELETE FROM tracks WHERE id = $1', [id]);
 }
@@ -91,4 +101,30 @@ export async function setVote(trackId, userId, voted) {
       : 'DELETE FROM votes WHERE track_id = $1 AND user_id = $2',
     [trackId, userId],
   );
+}
+
+// Also drops whatever is older than the oldest message the room still shows.
+export async function insertMessage(code, m, oldestSentAt) {
+  await pool.query(
+    `WITH old AS (DELETE FROM messages WHERE room_code = $2 AND sent_at < $7)
+     INSERT INTO messages (id, room_code, user_id, name, body, sent_at) VALUES ($1, $2, $3, $4, $5, $6)`,
+    [m.id, code, m.userId, m.name, m.body, m.sentAt, oldestSentAt],
+  );
+}
+
+export async function isHuman(userId) {
+  const { rowCount } = await pool.query('SELECT FROM humans WHERE user_id = $1 AND expires_at > now()', [userId]);
+  return rowCount === 1;
+}
+
+export async function saveHuman(userId, hours) {
+  await pool.query(
+    `INSERT INTO humans (user_id, expires_at) VALUES ($1, now() + make_interval(hours => $2))
+     ON CONFLICT (user_id) DO UPDATE SET expires_at = excluded.expires_at`,
+    [userId, hours],
+  );
+}
+
+export async function forgetExpiredHumans() {
+  await pool.query('DELETE FROM humans WHERE expires_at < now()');
 }

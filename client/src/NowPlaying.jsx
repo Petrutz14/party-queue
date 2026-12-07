@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Car, StripScene } from './Art.jsx';
+import { Effects } from './Effects.jsx';
 import { formatTime } from './format.js';
+import { Visualizer } from './Visualizer.jsx';
 
 function usePosition(playback, duration, clock) {
   const [, redraw] = useState(0);
@@ -114,6 +116,7 @@ export function NowPlaying({ state, userId, player, audio, send }) {
     <section className={playing ? 'now playing' : 'now'} aria-label="Now playing">
       <div className="stage">
         <StripScene className="strip-scene" />
+        <Visualizer player={player} playing={playing} />
         <div className="now-title">
           <h2>{current ? current.title : 'Nothing playing'}</h2>
           {current ? (
@@ -157,6 +160,7 @@ export function NowPlaying({ state, userId, player, audio, send }) {
           <div className="dash">{sound}</div>
         </>
       )}
+      <Effects state={state} userId={userId} send={send} />
     </section>
   );
 }

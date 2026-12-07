@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { createRoom, savedName } from './api.js';
 import { BeachScene, BoomboxScene, CarScene, HotelScene, Logo } from './Art.jsx';
+import { HumanCheck, useHuman } from './HumanCheck.jsx';
 
 export function Entry({ children }) {
   return (
@@ -36,6 +37,7 @@ export function Home({ onCreated, onCode }) {
   const [roomName, setRoomName] = useState('');
   const [mode, setMode] = useState('host');
   const [code, setCode] = useState('');
+  const [human, setHuman] = useHuman();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -47,6 +49,7 @@ export function Home({ onCreated, onCode }) {
       onCreated(await createRoom(roomName, mode), name.trim());
     } catch (err) {
       setError(err.message);
+      if (err.status === 403) setHuman(false);
       setBusy(false);
     }
   }
@@ -73,8 +76,9 @@ export function Home({ onCreated, onCode }) {
             </label>
           ))}
         </fieldset>
+        {human === false && <HumanCheck onPass={() => setHuman(true)} />}
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="primary" disabled={busy || !name.trim() || !roomName.trim()}>Create room</button>
+        <button className="primary" disabled={busy || !human || !name.trim() || !roomName.trim()}>Create room</button>
         <small>Rooms are deleted after 24 hours with nobody in them.</small>
       </form>
 
@@ -104,6 +108,7 @@ export function Home({ onCreated, onCode }) {
 
 export function Join({ code, onJoin, onBack }) {
   const [name, setName] = useState(savedName);
+  const [human, setHuman] = useHuman();
   return (
     <Entry>
       <form
@@ -116,7 +121,8 @@ export function Join({ code, onJoin, onBack }) {
         <h1>Join room {code}</h1>
         <p>Music may start as soon as you join, so check your volume.</p>
         <NameField value={name} onChange={setName} />
-        <button className="primary" disabled={!name.trim()}>Join room</button>
+        {human === false && <HumanCheck onPass={() => setHuman(true)} />}
+        <button className="primary" disabled={!human || !name.trim()}>Join room</button>
       </form>
       <button className="link" onClick={onBack}>Start your own room</button>
     </Entry>

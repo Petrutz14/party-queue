@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AddTrack } from './AddTrack.jsx';
 import { shareUrl } from './api.js';
 import { Logo } from './Art.jsx';
+import { Chat } from './Chat.jsx';
 import { Entry } from './Entry.jsx';
 import { NowPlaying } from './NowPlaying.jsx';
 import { Queue } from './Queue.jsx';
@@ -57,8 +58,9 @@ function People({ members, hostId, userId }) {
   );
 }
 
-export function Room({ code, name, player, onLeave }) {
-  const { state, userId, connected, closedMessage, error, audio, send } = useRoom(code, name, player);
+export function Room({ code, name, player, onUnverified, onLeave }) {
+  const { state, messages, userId, connected, closedMessage, error, audio, send } =
+    useRoom(code, name, player, onUnverified);
 
   if (closedMessage) {
     return (
@@ -95,6 +97,7 @@ export function Room({ code, name, player, onLeave }) {
         <Queue state={state} userId={userId} send={send} />
         <aside>
           <AddTrack code={code} />
+          <Chat messages={messages} userId={userId} connected={connected} send={send} />
           <Invite code={code} />
           <People members={state.members} hostId={state.hostId} userId={userId} />
         </aside>

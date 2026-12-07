@@ -44,6 +44,7 @@ export function App() {
         code={code}
         name={session.name}
         player={session.player}
+        onUnverified={leave}
         onLeave={() => {
           leave();
           go(null);

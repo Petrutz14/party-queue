@@ -1,9 +1,13 @@
+import { token } from './api.js';
+import { EFFECTS } from './effects.js';
+
 const TICK_MS = 1000;
 const START_MARGIN_S = 0.05;
 const DRIFT_RESTART_S = 0.04;
 const DRIFT_CORRECT_S = 0.015;
 const DRIFT_SETTLED_S = 0.005;
 const MAX_RATE_CHANGE = 0.01;
+const EFFECT_FADE_S = 0.05;
 
 // Plays decoded buffers so that every client outputs the same sample at the same server time.
 export class SyncPlayer {
@@ -12,6 +16,13 @@ export class SyncPlayer {
     this.ctx = new AudioContext();
     this.gain = this.ctx.createGain();
     this.gain.connect(this.ctx.destination);
+    // Ahead of the volume control, so the visualizer keeps moving when someone turns theirs down.
+    this.analyser = this.ctx.createAnalyser();
+    this.analyser.fftSize = 4096;
+    this.analyser.connect(this.gain);
+    this.bus = this.ctx.createGain();
+    this.effect = null;
+    this.setEffect('none');
     this.buffers = new Map();
     this.playback = null;
     this.source = null;
@@ -34,13 +45,32 @@ export class SyncPlayer {
     this.gain.gain.setTargetAtTime(volume ** 2, this.ctx.currentTime, 0.02);
   }
 
-  update({ current, queue, playback }) {
+  // Crossfades to the new effect, because swapping it outright makes a click.
+  setEffect(id) {
+    if (this.effect?.id === id) return;
+    const previous = this.effect;
+    const { input, output } = EFFECTS.find((e) => e.id === id).build(this.ctx);
+    const level = new GainNode(this.ctx, { gain: previous ? 0 : 1 });
+    this.bus.connect(input);
+    output.connect(level).connect(this.analyser);
+    this.effect = { id, input, level };
+    if (!previous) return;
+    level.gain.setTargetAtTime(1, this.ctx.currentTime, EFFECT_FADE_S);
+    previous.level.gain.setTargetAtTime(0, this.ctx.currentTime, EFFECT_FADE_S);
+    setTimeout(() => {
+      this.bus.disconnect(previous.input);
+      previous.level.disconnect();
+    }, EFFECT_FADE_S * 10_000);
+  }
+
+  update({ code, current, queue, playback, effect }) {
+    this.setEffect(effect);
     const next = { ...playback, trackId: current?.id ?? null };
     const previous = this.playback;
 
     const wanted = [current?.id, queue[0]?.id].filter(Boolean);
     for (const id of this.buffers.keys()) if (!wanted.includes(id)) this.buffers.delete(id);
-    wanted.forEach((id) => this.load(id));
+    wanted.forEach((id) => this.load(code, id));
 
     const unchanged =
       previous?.trackId === next.trackId &&
@@ -52,11 +82,11 @@ export class SyncPlayer {
     this.tick();
   }
 
-  load(id) {
+  load(code, id) {
     if (this.buffers.has(id)) return;
     const entry = { buffer: null, failed: false };
     this.buffers.set(id, entry);
-    fetch(`/api/tracks/${id}/audio`)
+    fetch(`/api/rooms/${code}/tracks/${id}/audio`, { headers: { 'X-User-Token': token } })
       .then((res) => {
         if (!res.ok) throw new Error(`Audio request failed: ${res.status}`);
         return res.arrayBuffer();
@@ -94,7 +124,7 @@ export class SyncPlayer {
     if (position >= buffer.duration) return;
     this.source = this.ctx.createBufferSource();
     this.source.buffer = buffer;
-    this.source.connect(this.gain);
+    this.source.connect(this.bus);
     this.source.start(when, position);
     this.anchor = { time: when, position, rate: 1 };
   }

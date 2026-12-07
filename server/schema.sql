@@ -30,3 +30,22 @@ CREATE TABLE IF NOT EXISTS votes (
   user_id  text NOT NULL,
   PRIMARY KEY (track_id, user_id)
 );
+
+CREATE TABLE IF NOT EXISTS messages (
+  id        uuid PRIMARY KEY,
+  room_code text NOT NULL REFERENCES rooms (code) ON DELETE CASCADE,
+  user_id   text NOT NULL,
+  name      text NOT NULL,
+  body      text NOT NULL,
+  sent_at   double precision NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS messages_room_code ON messages (room_code, sent_at);
+
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS effect text NOT NULL DEFAULT 'none';
+
+-- People who passed the bot check, so that reconnecting doesn't ask them again.
+CREATE TABLE IF NOT EXISTS humans (
+  user_id text PRIMARY KEY,
+  expires_at timestamptz NOT NULL
+);

@@ -12,6 +12,23 @@ export const token = userToken();
 export const savedName = () => localStorage.getItem('party-name') ?? '';
 export const saveName = (name) => localStorage.setItem('party-name', name);
 
+export const isHuman = () =>
+  fetch('/api/human', { headers: { 'X-User-Token': token } })
+    .then((res) => res.json())
+    .then((body) => body.human === true)
+    .catch(() => false);
+
+export async function confirmHuman(capToken) {
+  const res = await fetch('/api/human', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-User-Token': token },
+    body: JSON.stringify({ token: capToken }),
+  });
+  if (res.ok) return;
+  const body = await res.json().catch(() => ({}));
+  throw new Error(body.error ?? "The server isn't responding. Try again.");
+}
+
 export async function createRoom(name, mode) {
   const res = await fetch('/api/rooms', {
     method: 'POST',
@@ -19,7 +36,9 @@ export async function createRoom(name, mode) {
     body: JSON.stringify({ name, mode }),
   });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error ?? "The server isn't responding. Try again.");
+  if (!res.ok) {
+    throw Object.assign(new Error(body.error ?? "The server isn't responding. Try again."), { status: res.status });
+  }
   return body.code;
 }
 

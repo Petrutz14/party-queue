@@ -6,15 +6,19 @@ const PING_BURST = 8;
 const PING_BURST_GAP_MS = 120;
 const PING_INTERVAL_MS = 3000;
 const SILENCE_LIMIT_MS = 10_000;
+const MAX_MESSAGES = 100;
 
-export function useRoom(code, name, player) {
+export function useRoom(code, name, player, onUnverified) {
   const [state, setState] = useState(null);
+  const [messages, setMessages] = useState([]);
   const [userId, setUserId] = useState(null);
   const [connected, setConnected] = useState(false);
   const [closedMessage, setClosedMessage] = useState(null);
   const [error, setError] = useState(null);
   const [audio, setAudio] = useState({ phase: 'idle', drift: null, rtt: null });
   const socketRef = useRef(null);
+  const onUnverifiedRef = useRef(onUnverified);
+  onUnverifiedRef.current = onUnverified;
 
   const send = useCallback((message) => {
     const socket = socketRef.current;
@@ -75,7 +79,14 @@ export function useRoom(code, name, player) {
           setState(message.state);
           player.update(message.state);
         }
+        if (message.type === 'messages') setMessages(message.messages);
+        if (message.type === 'message') setMessages((list) => [...list, message.message].slice(-MAX_MESSAGES));
         if (message.type === 'error') setError(message.message);
+        // The join page shows the bot check again.
+        if (message.type === 'unverified') {
+          stopped = true;
+          onUnverifiedRef.current();
+        }
         if (message.type === 'closed') {
           stopped = true;
           player.destroy();
@@ -103,5 +114,5 @@ export function useRoom(code, name, player) {
     return () => clearTimeout(timer);
   }, [error]);
 
-  return { state, userId, connected, closedMessage, error, audio, send };
+  return { state, messages, userId, connected, closedMessage, error, audio, send };
 }

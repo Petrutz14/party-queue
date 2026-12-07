@@ -90,3 +90,32 @@ test('the room goes idle after the last track', () => {
   assert.equal(room.current, null);
   assert.equal(room.playback.status, 'idle');
 });
+
+test('in a host room only the host picks the effect', () => {
+  const room = setup('host');
+  room.setEffect('host', 'echo');
+  assert.equal(room.effect, 'echo');
+  assert.throws(() => room.setEffect('guest', 'bass'), RoomError);
+  room.setEffect('host', 'nonsense');
+  assert.equal(room.effect, 'echo');
+});
+
+test('in a voting room an effect needs a majority, also after someone leaves', () => {
+  const room = setup('vote', ['a', 'b', 'c', 'd']);
+  room.setEffect('a', 'bass');
+  room.setEffect('b', 'bass');
+  assert.equal(room.effect, 'none');
+  room.removeMember('d', 2000);
+  assert.equal(room.effect, 'bass');
+  assert.equal(room.effectVotes.size, 0);
+});
+
+test('each person has one effect vote, and voting twice undoes it', () => {
+  const room = setup('vote', ['a', 'b', 'c']);
+  room.setEffect('a', 'bass');
+  room.setEffect('a', 'echo');
+  room.setEffect('b', 'bass');
+  assert.equal(room.effect, 'none');
+  room.setEffect('b', 'bass');
+  assert.deepEqual([...room.effectVotes], [['a', 'echo']]);
+});
