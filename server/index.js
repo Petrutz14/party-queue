@@ -69,6 +69,8 @@ async function findSession(code, address) {
 }
 
 app.get('/api/lan-address', (req, res) => {
+  // A container can't see the computer's own address, so it has to be told.
+  if (process.env.LAN_ADDRESS) return res.json({ address: process.env.LAN_ADDRESS });
   // Only the host's own machine needs it; everyone else already has a working link.
   if (!isLoopback(addressOf(req))) return res.json({ address: null });
   // Connecting a UDP socket sends nothing; it only reveals which interface routes outward.

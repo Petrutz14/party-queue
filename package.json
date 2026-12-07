@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "db": "docker compose up -d --wait",
+    "db": "docker compose up -d --wait db",
     "dev": "concurrently -k -n server,client \"node --watch-path=server server/index.js\" \"vite client\"",
     "build": "vite build client",
     "prestart": "npm run build",

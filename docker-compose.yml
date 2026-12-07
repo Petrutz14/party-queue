@@ -1,5 +1,26 @@
 name: party-queue
 services:
+  app:
+    build: .
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://party:party@db:5432/party
+      LAN_ADDRESS: ${LAN_ADDRESS:-}
+      TRUST_PROXY: ${TRUST_PROXY:-}
+      BOT_CHECK: ${BOT_CHECK:-on}
+    ports:
+      - "${PORT:-3000}:3000"
+    volumes:
+      # The same folder npm start uses, because both share one database.
+      - ./uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
   db:
     image: postgres:17-alpine
     environment:

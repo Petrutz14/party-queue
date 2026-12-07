@@ -26,9 +26,10 @@ A group music listener. One person starts a room, friends join from their own ph
 | Drawing | Canvas, SVG | Visualizer and artwork |
 | Backend | Node.js, Express 5 | HTTP API, uploads, serving the page |
 | Real time | WebSocket (`ws`) | Room state, chat, clock sync |
-| Database | PostgreSQL 17 in Docker (`pg`) | Rooms, queue, votes, chat, passed bot checks |
+| Database | PostgreSQL 17 (`pg`) | Rooms, queue, votes, chat, passed bot checks |
 | Uploads | `multer`, `music-metadata` | Receiving files, checking the format, reading title and length |
 | Bot detection | Cap (`cap-widget`, `capjs-core`) | Proof of work and automated-browser checks, hosted by our own server |
+| Deployment | Docker, Docker Compose | One command starts the app and its database |
 | Tests | Node's built-in test runner | Room rules, clock, effects list, security |
 
 ## How it works
@@ -70,22 +71,49 @@ Cap runs entirely on our server, so no visitor data goes to another company. The
 
 ## Run it
 
-You need Node.js 22.12 or newer and Docker.
+You only need Docker. This builds the app and starts it together with its database:
+
+```
+docker compose up -d --build --wait
+```
+
+Open http://localhost:3000. `docker compose logs -f app` shows the server's log, and `docker compose down` stops everything. Rooms and songs are kept.
+
+### Joining from other devices
+
+A container can't find out the computer's address on the Wi-Fi, so put it in a file named `.env` next to `docker-compose.yml` and run the command above again. Invite links then work on phones too. On Windows, `ipconfig` shows the address.
+
+```
+LAN_ADDRESS=192.168.1.20
+```
+
+If phones still can't connect on Windows, check `.wslconfig` in your user folder. With `networkingMode=mirrored`, the WSL firewall blocks incoming connections. Allow this one port from PowerShell as administrator:
+
+```
+New-NetFirewallHyperVRule -Name PartyQueue -DisplayName "Party Queue" -Direction Inbound -VMCreatorId '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}' -Protocol TCP -LocalPorts 3000 -Action Allow
+```
+
+### Without the app container
+
+For development, use Node.js 22.12 or newer and run only the database in Docker. Stop the app container first with `docker compose stop app`, because both use port 3000.
 
 ```
 npm install
 npm run db
-npm start
+npm run dev
 ```
 
-Open http://localhost:3000. Other devices on the same Wi-Fi can join with the link shown in the room.
+`npm run dev` restarts the server and refreshes the page when the code changes. `npm start` runs the finished build instead, and `npm test` runs the tests.
 
-For development, `npm run dev` restarts the server and refreshes the page when the code changes. `npm test` runs the tests.
+### Settings
+
+With Docker, these go in `.env`. Without it, they are environment variables.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `PORT` | `3000` | Port of the server |
-| `DATABASE_URL` | the Docker database | PostgreSQL connection string |
+| `LAN_ADDRESS` | found automatically without Docker | Address used in invite links when the host opens the app on localhost |
+| `DATABASE_URL` | the Docker database | PostgreSQL connection string, only used without the app container |
 | `TRUST_PROXY` | off | Set to `1` only behind a reverse proxy, so limits use the visitor's real address |
 | `BOT_CHECK` | on | Set to `off` only for automated tests |
 
@@ -106,11 +134,14 @@ server/
   rooms.js                    open rooms, broadcasting, saving
   humans.js, security.js      bot check, rate limits, headers
   db.js, schema.sql           database
+Dockerfile                    builds the page, then a smaller image that runs the server
+docker-compose.yml            the app and its database
 ```
 
 ## Known limits
 
 - The app itself speaks plain HTTP. On the public internet it needs a reverse proxy with HTTPS.
+- Docker can hide visitors' addresses from the app. They then share the limits on new rooms, wrong codes and bot checks.
 - Without accounts, one person can still vote twice by joining from a second browser.
 - No bot check stops everything. Cap makes automation harder and more expensive.
 - Bluetooth speakers add a delay that browsers don't always report, so they can sound slightly late.
