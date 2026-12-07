@@ -12,6 +12,7 @@ mkdirSync(UPLOAD_DIR, { recursive: true });
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const EMPTY_ROOM_GRACE_MS = 10_000;
 const MAX_TRACKS = 100;
+const ROOM_EXPIRY_HOURS = 24;
 
 // Wall-clock epoch, but monotonic: OS clock adjustments can't make playback jump.
 export const serverNow = () => performance.timeOrigin + performance.now();
@@ -81,7 +82,10 @@ class Session {
     const before = this.room.playback;
     const finishedId = this.room.removeMember(userId, serverNow());
     if (this.room.playback !== before) this.playbackChanged(finishedId);
-    if (this.room.members.size === 0) this.pauseIfStillEmpty();
+    if (this.room.members.size === 0) {
+      this.write(() => db.touchRooms([this.room.code]));
+      this.pauseIfStillEmpty();
+    }
     this.broadcast();
   }
 
@@ -167,4 +171,14 @@ export function getSession(code) {
     );
   }
   return sessions.get(code);
+}
+
+// Run regularly: occupied rooms are marked active, so a crash can't make them look abandoned.
+export async function closeAbandonedRooms() {
+  const loaded = await Promise.all([...sessions.values()].map((s) => s.catch(() => null)));
+  await db.touchRooms(loaded.filter((s) => s?.room.members.size > 0).map((s) => s.room.code));
+  for (const code of await db.findExpiredRooms(ROOM_EXPIRY_HOURS)) {
+    const session = await getSession(code);
+    if (session && !session.closed && session.room.members.size === 0) session.close();
+  }
 }

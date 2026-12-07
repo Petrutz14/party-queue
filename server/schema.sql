@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS rooms (
   created_at       timestamptz NOT NULL DEFAULT now()
 );
 
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS last_active timestamptz NOT NULL DEFAULT now();
+
 CREATE TABLE IF NOT EXISTS tracks (
   id            uuid PRIMARY KEY,
   room_code     text NOT NULL REFERENCES rooms (code) ON DELETE CASCADE,

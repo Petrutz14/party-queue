@@ -1,3 +1,4 @@
+import { Star } from './Art.jsx';
 import { formatTime } from './format.js';
 
 export function Queue({ state, userId, send }) {
@@ -7,17 +8,17 @@ export function Queue({ state, userId, send }) {
       {state.queue.length === 0 && <p>The queue is empty. Add a track to keep the music going.</p>}
       <ol>
         {state.queue.map((track) => (
-          <li key={track.id} className="strip">
+          <li key={track.id} className="track">
             <button
               className="vote"
               aria-pressed={track.votes.includes(userId)}
               aria-label={`Vote for ${track.title}. Votes: ${track.votes.length}`}
               onClick={() => send({ type: 'vote', trackId: track.id })}
             >
-              <svg viewBox="0 0 12 8" aria-hidden="true"><path d="M6 0l6 8H0z" /></svg>
+              <Star />
               {track.votes.length}
             </button>
-            <div className="strip-text">
+            <div className="track-text">
               <strong>{track.title}</strong>
               <span>{track.artist && `${track.artist}, `}added by {track.addedByName}</span>
             </div>

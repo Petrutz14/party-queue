@@ -9,7 +9,7 @@ import { parseFile } from 'music-metadata';
 import { WebSocketServer } from 'ws';
 import { migrate } from './db.js';
 import { RoomError } from './room.js';
-import { createRoom, getSession, serverNow, UPLOAD_DIR } from './rooms.js';
+import { closeAbandonedRooms, createRoom, getSession, serverNow, UPLOAD_DIR } from './rooms.js';
 
 const PORT = Number(process.env.PORT ?? 3000);
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
@@ -17,6 +17,7 @@ const MAX_FILE_BYTES = 50 * 1024 * 1024;
 // Clients hold the whole decoded track in memory, roughly 20 MB per minute.
 const MAX_DURATION_S = 15 * 60;
 const HEARTBEAT_MS = 15_000;
+const CLEANUP_MS = 60 * 60 * 1000;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const ACTIONS = ['play', 'pause', 'skip', 'seek'];
 
@@ -220,4 +221,7 @@ try {
   console.error(`Can't reach Postgres (${err.code ?? err.message}). Start it with: npm run db`);
   process.exit(1);
 }
+const cleanUp = () => closeAbandonedRooms().catch((err) => console.error('Room cleanup failed:', err.message));
+cleanUp();
+setInterval(cleanUp, CLEANUP_MS);
 server.listen(PORT, () => console.log(`Party Queue server on http://localhost:${PORT}`));

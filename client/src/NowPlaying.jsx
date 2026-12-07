@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Car, StripScene } from './Art.jsx';
 import { formatTime } from './format.js';
 
 function usePosition(playback, duration, clock) {
@@ -22,37 +23,48 @@ function syncLabel({ phase, drift, rtt }) {
     : `${Math.abs(drift * 1000).toFixed(0)} ms from room time, ${roundTrip}`;
 }
 
-function Progress({ position, duration, canSeek, onSeek }) {
-  const [dragging, setDragging] = useState(null);
+// The dashboard goes inside so its clock can follow the car while the host drags it.
+function Road({ trackId, position, duration, canSeek, onSeek, children }) {
+  const [drag, setDrag] = useState(null);
+  // A drag left over from the previous track doesn't count.
+  const dragging = drag?.trackId === trackId ? drag.to : null;
   const shown = dragging ?? position;
   const commit = () => {
     if (dragging === null) return;
     onSeek(dragging);
-    setDragging(null);
+    setDrag(null);
   };
   return (
-    <div className="progress">
-      <span>{formatTime(shown)}</span>
-      {canSeek ? (
-        <input
-          type="range"
-          aria-label="Seek"
-          aria-valuetext={formatTime(shown)}
-          min={0}
-          max={duration}
-          step={1}
-          value={shown}
-          onChange={(e) => setDragging(Number(e.target.value))}
-          onPointerUp={commit}
-          onPointerCancel={commit}
-          onKeyUp={commit}
-          onBlur={commit}
-        />
-      ) : (
-        <progress aria-label="Track position" max={duration} value={position} />
-      )}
-      <span>{formatTime(duration)}</span>
-    </div>
+    <>
+      <div className={dragging === null ? 'road' : 'road held'} style={{ '--done': Math.min(1, shown / duration) }}>
+        <Car />
+        {canSeek ? (
+          <input
+            type="range"
+            aria-label="Seek"
+            aria-valuetext={formatTime(shown)}
+            min={0}
+            max={duration}
+            step={1}
+            value={shown}
+            onChange={(e) => {
+              // On release the browser also sends a 'change', which would start a new drag at the old position.
+              if (e.nativeEvent.type === 'input') setDrag({ trackId, to: Number(e.target.value) });
+            }}
+            onPointerUp={commit}
+            onPointerCancel={commit}
+            onKeyUp={commit}
+            onBlur={commit}
+          />
+        ) : (
+          <progress aria-label="Track position" max={duration} value={position} />
+        )}
+      </div>
+      <div className="dash">
+        <span className="time">{formatTime(shown)} / {formatTime(duration)}</span>
+        {children}
+      </div>
+    </>
   );
 }
 
@@ -87,34 +99,45 @@ export function NowPlaying({ state, userId, player, audio, send }) {
   const control = (action, extra) => send({ type: 'control', action, trackId: current.id, ...extra });
   const toggle = () => control(playing ? 'pause' : 'play');
   const skip = () => control('skip');
+  const sound = (
+    <>
+      {audio.phase === 'blocked' ? (
+        <button className="primary" onClick={() => player.unlock()}>Turn on sound</button>
+      ) : (
+        <p className="sync">{syncLabel(audio)}</p>
+      )}
+      <Volume player={player} />
+    </>
+  );
 
   return (
-    <section className="now" aria-label="Now playing">
-      <div className={playing ? 'record spinning' : 'record'} aria-hidden="true" />
-      <div className="now-body">
-        <h2>{current ? current.title : 'Nothing playing'}</h2>
-        {current ? (
-          <p>{current.artist && `${current.artist}, `}added by {current.addedByName}</p>
-        ) : (
-          <p>Add a track and it starts for everyone.</p>
-        )}
-        {current && (
-          <Progress
-            key={current.id}
-            position={position}
-            duration={current.duration}
-            canSeek={hostControls}
-            onSeek={(target) => control('seek', { position: target })}
-          />
-        )}
-        <div className="controls">
-          {current && hostControls && (
+    <section className={playing ? 'now playing' : 'now'} aria-label="Now playing">
+      <div className="stage">
+        <StripScene className="strip-scene" />
+        <div className="now-title">
+          <h2>{current ? current.title : 'Nothing playing'}</h2>
+          {current ? (
+            <p>{current.artist && `${current.artist}, `}added by {current.addedByName}</p>
+          ) : (
+            <p>Add a track and it starts for everyone.</p>
+          )}
+        </div>
+      </div>
+      {current ? (
+        <Road
+          trackId={current.id}
+          position={position}
+          duration={current.duration}
+          canSeek={hostControls}
+          onSeek={(to) => control('seek', { position: to })}
+        >
+          {hostControls && (
             <>
-              <button onClick={toggle}>{playing ? 'Pause' : 'Play'}</button>
+              <button className="primary" onClick={toggle}>{playing ? 'Pause' : 'Play'}</button>
               <button onClick={skip}>Skip</button>
             </>
           )}
-          {current && voting && (
+          {voting && (
             <>
               <VoteButton
                 label={playing ? 'Vote to pause' : 'Vote to play'}
@@ -126,14 +149,14 @@ export function NowPlaying({ state, userId, player, audio, send }) {
               <VoteButton label="Vote to skip" votes={controlVotes.skip} needed={votesNeeded} userId={userId} onClick={skip} />
             </>
           )}
-          <Volume player={player} />
-        </div>
-        {audio.phase === 'blocked' ? (
-          <button className="primary" onClick={() => player.unlock()}>Turn on sound</button>
-        ) : (
-          <p className="sync">{syncLabel(audio)}</p>
-        )}
-      </div>
+          {sound}
+        </Road>
+      ) : (
+        <>
+          <div className="road" style={{ '--done': 0 }}><Car /></div>
+          <div className="dash">{sound}</div>
+        </>
+      )}
     </section>
   );
 }

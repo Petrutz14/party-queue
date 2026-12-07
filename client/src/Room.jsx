@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { AddTrack } from './AddTrack.jsx';
 import { shareUrl } from './api.js';
+import { Logo } from './Art.jsx';
+import { Entry } from './Entry.jsx';
 import { NowPlaying } from './NowPlaying.jsx';
 import { Queue } from './Queue.jsx';
 import { useRoom } from './useRoom.js';
@@ -40,7 +42,7 @@ function Invite({ code }) {
 
 function People({ members, hostId, userId }) {
   return (
-    <section>
+    <section className="crowd">
       <h2>In the room ({members.length})</h2>
       <ul className="people">
         {members.map((m) => (
@@ -60,16 +62,16 @@ export function Room({ code, name, player, onLeave }) {
 
   if (closedMessage) {
     return (
-      <main className="entry">
-        <div className="card">
-          <h1 className="card-title">Room unavailable</h1>
+      <Entry>
+        <div className="entry-form">
+          <h1>Room unavailable</h1>
           <p>{closedMessage}</p>
           <button className="primary" onClick={onLeave}>Back to start</button>
         </div>
-      </main>
+      </Entry>
     );
   }
-  if (!state) return <main className="entry"><p role="status">Connecting to room {code}…</p></main>;
+  if (!state) return <Entry><p role="status">Connecting to room {code}…</p></Entry>;
 
   const closeRoom = () => {
     if (confirm('Close this room for everyone? Its queue and uploaded files will be deleted.')) send({ type: 'close' });
@@ -78,6 +80,7 @@ export function Room({ code, name, player, onLeave }) {
   return (
     <main className="room">
       <header className="room-header">
+        <Logo />
         <h1>{state.name}</h1>
         <div>
           {userId === state.hostId && <button className="link" onClick={closeRoom}>Close room</button>}

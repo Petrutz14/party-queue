@@ -1,5 +1,21 @@
 import { useState } from 'react';
 import { createRoom, savedName } from './api.js';
+import { BeachScene, BoomboxScene, CarScene, HotelScene, Logo } from './Art.jsx';
+
+export function Entry({ children }) {
+  return (
+    <main className="entry">
+      <div className="collage">
+        <BeachScene className="beach" />
+        <HotelScene className="hotel" />
+        <CarScene className="car" />
+        <BoomboxScene className="box" />
+        <Logo />
+      </div>
+      <div className="entry-body">{children}</div>
+    </main>
+  );
+}
 
 function NameField({ value, onChange }) {
   return (
@@ -36,14 +52,10 @@ export function Home({ onCreated, onCode }) {
   }
 
   return (
-    <main className="entry">
-      <header>
-        <h1>Party Queue</h1>
-        <p>One queue, played in time on every device in the room.</p>
-      </header>
-
-      <form className="card" onSubmit={create}>
-        <h2>Start a room</h2>
+    <Entry>
+      <form className="entry-form" onSubmit={create}>
+        <h1>Start a room</h1>
+        <p>One queue, played in time on every phone and laptop in the room.</p>
         <NameField value={name} onChange={setName} />
         <label className="field">
           Room name
@@ -63,6 +75,7 @@ export function Home({ onCreated, onCode }) {
         </fieldset>
         {error && <p className="form-error" role="alert">{error}</p>}
         <button className="primary" disabled={busy || !name.trim() || !roomName.trim()}>Create room</button>
+        <small>Rooms are deleted after 24 hours with nobody in them.</small>
       </form>
 
       <form
@@ -85,27 +98,27 @@ export function Home({ onCreated, onCode }) {
         />
         <button>Go to room</button>
       </form>
-    </main>
+    </Entry>
   );
 }
 
 export function Join({ code, onJoin, onBack }) {
   const [name, setName] = useState(savedName);
   return (
-    <main className="entry">
+    <Entry>
       <form
-        className="card"
+        className="entry-form"
         onSubmit={(e) => {
           e.preventDefault();
           onJoin(name.trim());
         }}
       >
-        <h1 className="card-title">Join room {code}</h1>
+        <h1>Join room {code}</h1>
         <p>Music may start as soon as you join, so check your volume.</p>
         <NameField value={name} onChange={setName} />
         <button className="primary" disabled={!name.trim()}>Join room</button>
       </form>
       <button className="link" onClick={onBack}>Start your own room</button>
-    </main>
+    </Entry>
   );
 }

@@ -51,6 +51,18 @@ export async function deleteRoom(code) {
   await pool.query('DELETE FROM rooms WHERE code = $1', [code]);
 }
 
+export async function touchRooms(codes) {
+  await pool.query('UPDATE rooms SET last_active = now() WHERE code = ANY($1)', [codes]);
+}
+
+export async function findExpiredRooms(hours) {
+  const { rows } = await pool.query(
+    'SELECT code FROM rooms WHERE last_active < now() - make_interval(hours => $1)',
+    [hours],
+  );
+  return rows.map((r) => r.code);
+}
+
 export async function insertTrack(code, t) {
   await pool.query(
     `INSERT INTO tracks (id, room_code, title, artist, duration, added_by, added_by_name, added_at)
